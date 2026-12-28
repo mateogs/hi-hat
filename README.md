@@ -16,9 +16,18 @@ Then open http://localhost:3000.
 
 There are no audio libraries involved. `npm test` checks both on generated music.
 
+## Accuracy
+
+- **Key:** right for 13 of 21 commercial songs, compared with published keys. For 15 of the 21, the right key was either the main answer or the "Next closest" one. Treat the key as a good first guess.
+- **BPM:** on generated songs from 66 to 190 BPM, every result was right, half or double. It hasn't been measured on a set of real songs yet.
+
 ## Limits
 
 - BPM can come out at half or double what you'd tap, so the page shows those too. Songs under about 80 BPM tend to be doubled, and songs over about 155 halved.
 - A minor key and its relative major (A minor and C major, for example) share the same notes and can be mixed up.
 - One BPM and one key are reported per song, so tempo or key changes aren't picked up.
 - Supported formats depend on the browser. MP3, WAV and M4A work widely.
+
+## License
+
+[MIT](LICENSE)
