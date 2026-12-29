@@ -92,9 +92,10 @@ function coarseTempo(onsets: Float64Array, fps: number): number | null {
   }
 
   // Half and double tempo fit almost equally well; prefer the one nearer 110,
-  // around where people naturally tap.
+  // around where people naturally tap. The 0.6 octave spread is narrow enough to
+  // keep 145 BPM techno from being counted at 72.5.
   const preference = ({ bpm, score }: { bpm: number; score: number }) =>
-    score * Math.exp(-0.5 * Math.log2(bpm / 110) ** 2);
+    score * Math.exp(-0.5 * (Math.log2(bpm / 110) / 0.6) ** 2);
   const peaks = candidates.filter(
     ({ score }, i) =>
       score > 0 &&
