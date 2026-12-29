@@ -49,7 +49,6 @@ export class TurntableScene {
   private drag: { target: Target; pointer: number; last: number; offset: number } | null = null;
   private dragAngle = 0;
   private pressed = false;
-  private look = { x: 0, y: 0, toX: 0, toY: 0 };
   private distance = 100;
   private lastFrame = 0;
   private drawn = "";
@@ -143,7 +142,6 @@ export class TurntableScene {
     this.renderer.setSize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.look.x = this.look.y = 0;
     let [near, far] = [40, 390];
     for (let i = 0; i < 24; i++) {
       this.distance = (near + far) / 2;
@@ -168,11 +166,10 @@ export class TurntableScene {
   }
 
   private placeCamera() {
-    const tilt = VIEW_TILT + this.look.y;
     this.camera.position.set(
-      this.distance * Math.sin(this.look.x),
-      this.distance * Math.cos(tilt),
-      this.distance * Math.sin(tilt),
+      0,
+      this.distance * Math.cos(VIEW_TILT),
+      this.distance * Math.sin(VIEW_TILT),
     );
     this.camera.lookAt(0, -1.5, 0.3);
     this.camera.updateMatrixWorld();
@@ -203,14 +200,10 @@ export class TurntableScene {
     controls.center.emissiveIntensity = Math.abs(pitch) < 0.0005 ? 2.5 : 0;
     controls.knob.position.z = (pitch / PITCH_RANGE) * FADER.travel;
 
-    this.look.x = damp(this.look.x, this.look.toX, 4, dt);
-    this.look.y = damp(this.look.y, this.look.toY, 4, dt);
-    this.placeCamera();
-
     // Nothing moved, so skip the drawing and save battery.
     const pose = [
       record.group.rotation.y, record.group.position.y, platter.group.rotation.y, this.armAngle,
-      this.armTilt, controls.button.position.y, controls.glow.intensity, pitch, this.look.x, this.look.y,
+      this.armTilt, controls.button.position.y, controls.glow.intensity, pitch,
     ].map((value) => value.toFixed(4)).join();
     if (pose === this.drawn) return;
     this.drawn = pose;
@@ -291,10 +284,6 @@ export class TurntableScene {
       }
       if (event.pointerType !== "mouse" || this.drag) return;
       this.showCursor(this.pick(event));
-      if (this.calm.matches) return;
-      const box = canvas.getBoundingClientRect();
-      this.look.toX = ((event.clientX - box.left) / box.width - 0.5) * 0.09;
-      this.look.toY = ((event.clientY - box.top) / box.height - 0.5) * 0.07;
     }, options);
 
     const finish = (event: PointerEvent) => {
@@ -309,9 +298,6 @@ export class TurntableScene {
     canvas.addEventListener("pointerup", finish, options);
     canvas.addEventListener("pointercancel", finish, options);
     canvas.addEventListener("lostpointercapture", finish, options);
-    canvas.addEventListener("pointerleave", () => {
-      this.look.toX = this.look.toY = 0;
-    }, options);
     canvas.addEventListener("dblclick", (event) => {
       if (this.pick(event) === "fader") this.deck.setPitch(0);
     }, options);
@@ -323,9 +309,6 @@ export class TurntableScene {
 
   private startDrag(target: Target, event: PointerEvent) {
     this.drag = { target, pointer: event.pointerId, last: 0, offset: 0 };
-    // The view holds still, so the record stays under the finger.
-    this.look.toX = this.look.x;
-    this.look.toY = this.look.y;
     if (target === "record") {
       this.drag.last = this.angleOnRecord(event);
       this.deck.grab();
