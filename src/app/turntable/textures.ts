@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Analysis } from "@/lib/audio/analyze";
-import { DECK, FADER, PITCH_RANGE, RECORD, VOLUME } from "@/lib/deck/geometry";
+import { DECK, FADER, PITCH_RANGE, RECORD } from "@/lib/deck/geometry";
 import { formatBpm, formatKey } from "../format";
 
 function draw(
@@ -41,18 +41,6 @@ export function printTexture() {
     text("START · STOP", -20.3, 12.75, 0.52);
     text("hi-hat", -19.7, -15.6, 1.5, 700);
     text("PITCH", FADER.x, FADER.z + FADER.travel + 2.3, 0.6);
-
-    text("VOLUME", VOLUME.x, VOLUME.z + VOLUME.radius + 1.25, 0.6);
-    for (let step = 0; step <= 10; step++) {
-      const angle = (step / 5 - 1) * VOLUME.turn;
-      const major = step % 5 === 0;
-      const [inner, outer] = [VOLUME.radius + 0.4, VOLUME.radius + (major ? 0.95 : 0.75)];
-      context.lineWidth = major ? 0.09 : 0.05;
-      context.beginPath();
-      context.moveTo(VOLUME.x + inner * Math.sin(angle), VOLUME.z - inner * Math.cos(angle));
-      context.lineTo(VOLUME.x + outer * Math.sin(angle), VOLUME.z - outer * Math.cos(angle));
-      context.stroke();
-    }
 
     const steps = PITCH_RANGE * 100;
     context.textAlign = "right";
