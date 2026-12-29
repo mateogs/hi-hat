@@ -1,6 +1,6 @@
 # hi-hat
 
-Drop in a song and get its BPM and key. Everything runs in the browser, so the file never leaves your device.
+Drop in a song and get its BPM and key, then play it on a 3D turntable. Everything runs in the browser, so the file never leaves your device.
 
 **Try it:** https://hi-hat.vercel.app
 
@@ -16,7 +16,14 @@ Then open http://localhost:3000.
 - **BPM** (`src/lib/audio/tempo.ts`): finds the moments where notes and drums hit, then looks for the beat spacing that repeats best.
 - **Key** (`src/lib/audio/key.ts`): adds up how much of each of the 12 notes is heard, then compares that with the typical note mix of all 24 major and minor keys.
 
-There are no audio libraries involved. `npm test` checks both on generated music.
+There are no audio libraries involved. `npm test` checks both on generated music, along with the turntable's sound.
+
+## The turntable
+
+- Drag the record to scratch, move the arm to skip through the song, and use the pitch fader to play up to 8% faster or slower. Double-click the fader to reset it. Drag the volume knob up or down, or scroll on it. Space starts and stops the record.
+- As on a real deck, the fader changes speed and pitch together. The page shows the resulting BPM and how far the key moves.
+- The deck is drawn with [three.js](https://threejs.org) (`src/app/turntable/`). The sound comes from an audio worklet (`public/deck-processor.js`) that can play at any speed, forward or backward.
+- Songs are fully decoded into memory, so very long recordings such as hour-long mixes may be too big to play.
 
 ## Accuracy
 

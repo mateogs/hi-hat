@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import type { Analysis } from "@/lib/audio/analyze";
 import { analyzeFile, UnreadableAudioError } from "@/lib/audio/analyze-file";
-import type { Key } from "@/lib/audio/key";
+import { Deck } from "@/lib/deck/deck";
+import { formatBpm, formatKey, formatPitch } from "./format";
+import { Controls } from "./turntable/controls";
+import { Turntable } from "./turntable/turntable";
 
 type State =
   | { status: "idle" }
@@ -14,11 +17,32 @@ type State =
 export function Analyzer() {
   const [state, setState] = useState<State>({ status: "idle" });
   const [dragging, setDragging] = useState(false);
+  const [unplayable, setUnplayable] = useState(false);
+  const [deck] = useState(() => new Deck());
+  const deckState = useSyncExternalStore(deck.subscribe, deck.getState, deck.getState);
+  const input = useRef<HTMLInputElement>(null);
   const busy = state.status === "analyzing";
+
+  useEffect(() => () => deck.eject(), [deck]);
+
+  // Space starts and stops the record, unless it would press something else.
+  useEffect(() => {
+    function handleKey(event: KeyboardEvent) {
+      const onControl = (event.target as Element).closest("button, input, a, select, textarea");
+      if (event.code !== "Space" || event.repeat || onControl) return;
+      if (!deck.getState().track) return;
+      event.preventDefault();
+      deck.setPlaying(!deck.getState().playing);
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [deck]);
 
   async function handleFile(file: File | undefined) {
     if (!file || busy) return;
     setState({ status: "analyzing", file });
+    setUnplayable(false);
+    deck.load(file).catch(() => setUnplayable(true));
     try {
       setState({ status: "done", file, analysis: await analyzeFile(file) });
     } catch (error) {
@@ -37,53 +61,85 @@ export function Analyzer() {
   }
 
   return (
-    <>
-      <label
-        onDragOver={(event) => {
-          event.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={handleDrop}
-        className={`mt-8 flex min-h-44 flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-8 text-center transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-accent ${
-          dragging ? "border-accent bg-accent/10" : "border-line"
-        } ${busy ? "cursor-progress" : "cursor-pointer hover:border-accent"}`}
+    <div
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={handleDrop}
+      className="flex flex-1 flex-col gap-x-12 gap-y-6 lg:flex-row lg:items-center"
+    >
+      <div
+        className={`mx-auto w-full max-w-[calc((100svh-11rem)*1.21)] min-w-0 rounded-3xl transition-colors max-lg:max-w-3xl lg:flex-1 ${
+          dragging ? "bg-accent/15" : ""
+        }`}
       >
-        <input
-          type="file"
-          accept="audio/*"
-          className="sr-only"
-          disabled={busy}
-          onChange={(event) => {
-            handleFile(event.target.files?.[0]);
-            event.target.value = ""; // lets the same file be picked again
-          }}
+        <Turntable
+          deck={deck}
+          track={deckState.track}
+          analysis={state.status === "done" ? state.analysis : null}
+          onChooseFile={() => input.current?.click()}
         />
-        <span className="max-w-full font-medium wrap-anywhere">
-          {busy ? `Analyzing ${state.file.name}…` : "Drop a song here, or click to choose"}
-        </span>
-        <span className="mt-1 text-sm text-muted">
-          The file stays on your device.
-        </span>
-      </label>
-
-      <div aria-live="polite">
-        {state.status === "error" && <p className="mt-8">{state.message}</p>}
-        {state.status === "done" && (
-          <Result file={state.file} analysis={state.analysis} />
-        )}
+        <div className="px-1 pt-2 sm:px-6">
+          <Controls deck={deck} state={deckState} />
+        </div>
       </div>
-    </>
+
+      <div className="mx-auto w-full max-w-3xl lg:w-72 lg:shrink-0">
+        <label
+          className={`flex flex-col items-center rounded-lg border border-line px-5 py-4 text-center transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-accent ${
+            busy ? "cursor-progress" : "cursor-pointer hover:border-accent"
+          }`}
+        >
+          <input
+            ref={input}
+            type="file"
+            accept="audio/*"
+            className="sr-only"
+            disabled={busy}
+            onChange={(event) => {
+              handleFile(event.target.files?.[0]);
+              event.target.value = ""; // lets the same file be picked again
+            }}
+          />
+          <span className="max-w-full font-medium wrap-anywhere">
+            {busy
+              ? `Analyzing ${state.file.name}…`
+              : state.status === "done"
+                ? "Choose another song"
+                : "Choose a song"}
+          </span>
+          <span className="mt-1 text-sm text-muted">
+            Or drop one on the turntable. It stays on your device.
+          </span>
+        </label>
+
+        <div aria-live="polite">
+          {state.status === "error" && <p className="mt-8">{state.message}</p>}
+          {state.status === "done" && (
+            <>
+              <Result file={state.file} analysis={state.analysis} />
+              {unplayable && (
+                <p className="mt-6 text-sm">This song can&apos;t be played on the turntable.</p>
+              )}
+            </>
+          )}
+        </div>
+        {state.status === "done" && <Shifted analysis={state.analysis} pitch={deckState.pitch} />}
+      </div>
+    </div>
   );
 }
 
 function Result({ file, analysis }: { file: File; analysis: Analysis }) {
   const { bpm, key, runnerUpKey } = analysis;
   return (
-    <section className="mt-10">
+    <section className="mt-8">
       <h2 className="font-medium wrap-anywhere">{file.name}</h2>
-      <Player file={file} />
-      <dl className="mt-6 grid gap-8 sm:grid-cols-2">
+      <dl className="mt-6 grid gap-8 sm:grid-cols-2 lg:grid-cols-1">
         <div>
           <dt className="text-sm text-muted">BPM</dt>
           <dd>
@@ -115,21 +171,17 @@ function Result({ file, analysis }: { file: File; analysis: Analysis }) {
   );
 }
 
-function Player({ file }: { file: File }) {
-  const [url, setUrl] = useState<string>();
-  useEffect(() => {
-    const objectUrl = URL.createObjectURL(file);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL must be created and revoked together
-    setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [file]);
-  return <audio controls src={url} className="mt-3 w-full" />;
-}
-
-function formatBpm(bpm: number) {
-  return String(Math.round(bpm * 10) / 10);
-}
-
-function formatKey(key: Key) {
-  return `${key.tonic} ${key.mode === "major" ? "maj" : "min"}`;
+/** What the pitch fader does to the song. Kept out of the live region, since it changes while dragging. */
+function Shifted({ analysis: { bpm, key }, pitch }: { analysis: Analysis; pitch: number }) {
+  if (pitch === 0 || (bpm === null && !key)) return null;
+  const semitones = Math.abs(12 * Math.log2(1 + pitch)).toFixed(1);
+  const effects = [
+    bpm !== null && `${formatBpm(bpm * (1 + pitch))} BPM`,
+    key && `${semitones} semitones ${pitch > 0 ? "higher" : "lower"}`,
+  ].filter(Boolean);
+  return (
+    <p className="mt-6 border-t border-line pt-4 text-sm tabular-nums">
+      At {formatPitch(pitch)}: {effects.join(", ")}.
+    </p>
+  );
 }

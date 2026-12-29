@@ -9,7 +9,7 @@ const geistSans = Geist({
 
 export const metadata: Metadata = {
   title: "hi-hat: BPM and key finder",
-  description: "Find the BPM and key of any song, right in your browser.",
+  description: "Find the BPM and key of your songs, right in your browser.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
