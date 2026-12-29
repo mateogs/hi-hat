@@ -2,6 +2,8 @@
 
 Drop in a song and get its BPM and key. Everything runs in the browser, so the file never leaves your device.
 
+**Try it:** https://hi-hat.vercel.app
+
 ```bash
 npm install
 npm run dev
