@@ -35,7 +35,7 @@ There are no audio libraries involved. `npm test` checks both on generated music
 - BPM can come out at half or double what you'd tap, so the page shows those too. Songs under about 80 BPM tend to be doubled, and songs over about 155 halved.
 - A minor key and its relative major (A minor and C major, for example) share the same notes and can be mixed up.
 - One BPM and one key are reported per song, so tempo or key changes aren't picked up.
-- Supported formats depend on the browser. MP3, WAV and M4A work widely.
+- Supported formats depend on the browser. MP3, WAV and M4A work widely. Uncompressed AIFF works everywhere, because hi-hat converts it to WAV itself (`src/lib/audio/aiff.ts`).
 
 ## License
 

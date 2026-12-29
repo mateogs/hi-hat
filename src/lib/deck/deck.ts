@@ -1,3 +1,4 @@
+import { decodeFile } from "../audio/decode.ts";
 import { PITCH_RANGE } from "./geometry.ts";
 
 export type Track = {
@@ -53,7 +54,7 @@ export class Deck {
     void context.resume();
     try {
       const [buffer] = await Promise.all([
-        file.arrayBuffer().then((bytes) => context.decodeAudioData(bytes)),
+        decodeFile(file, context),
         context.audioWorklet.addModule("/deck-processor.js"),
       ]);
       if (load !== this.loads) return void context.close();
