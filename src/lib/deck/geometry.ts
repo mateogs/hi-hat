@@ -6,6 +6,8 @@ export const PLATTER = { x: -5.2, z: 0, radius: 16.9 };
 export const RECORD = { radius: 15.1, labelRadius: 5, grooveStart: 14.5, grooveEnd: 6.3 };
 export const ARM = { x: 13, z: -11.3, length: 23 };
 export const FADER = { x: 18.8, z: 6, travel: 5 };
+/** The knob turns this far each way from straight up. */
+export const VOLUME = { x: 18.8, z: -5.4, radius: 1.6, turn: 0.75 * Math.PI };
 
 /** Seconds of music in one turn at 33⅓ rpm. */
 export const SECONDS_PER_TURN = 1.8;

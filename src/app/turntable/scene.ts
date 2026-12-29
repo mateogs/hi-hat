@@ -14,6 +14,7 @@ import {
   RECORD,
   SECONDS_PER_TURN,
   turnBetween,
+  VOLUME,
 } from "@/lib/deck/geometry";
 import { buildStudio, buildTurntable, disposeAll, RECORD_TOP } from "./model";
 import { grooveTexture, labelTexture, shadowTexture } from "./textures";
@@ -24,9 +25,10 @@ const LIFTED = -0.075; // tilt of the arm, in radians
 const DROP_HEIGHT = 22;
 const DROP_TIME = 0.75;
 const VIEW_TILT = THREE.MathUtils.degToRad(13);
+const VOLUME_DRAG = 160; // pixels from silent to full
 const { damp, clamp } = THREE.MathUtils;
 
-type Target = "record" | "arm" | "fader" | "button" | "mat";
+type Target = "record" | "arm" | "fader" | "volume" | "button" | "mat";
 
 /** Draws the turntable and turns pointer gestures on it into calls to the deck. */
 export class TurntableScene {
@@ -178,7 +180,7 @@ export class TurntableScene {
   private frame(now: number) {
     const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
-    const { track, playing, pitch } = this.deck.getState();
+    const { track, playing, pitch, volume } = this.deck.getState();
     const { platter, record, controls } = this.model;
     const position = this.deck.positionAt(now);
 
@@ -200,10 +202,12 @@ export class TurntableScene {
     controls.center.emissiveIntensity = Math.abs(pitch) < 0.0005 ? 2.5 : 0;
     controls.knob.position.z = (pitch / PITCH_RANGE) * FADER.travel;
 
+    controls.volume.rotation.y = (0.5 - volume) * 2 * VOLUME.turn;
+
     // Nothing moved, so skip the drawing and save battery.
     const pose = [
       record.group.rotation.y, record.group.position.y, platter.group.rotation.y, this.armAngle,
-      this.armTilt, controls.button.position.y, controls.glow.intensity, pitch,
+      this.armTilt, controls.button.position.y, controls.glow.intensity, pitch, volume,
     ].map((value) => value.toFixed(4)).join();
     if (pose === this.drawn) return;
     this.drawn = pose;
@@ -301,6 +305,11 @@ export class TurntableScene {
     canvas.addEventListener("dblclick", (event) => {
       if (this.pick(event) === "fader") this.deck.setPitch(0);
     }, options);
+    canvas.addEventListener("wheel", (event) => {
+      if (this.pick(event) !== "volume") return;
+      event.preventDefault();
+      this.deck.setVolume(this.deck.getState().volume - event.deltaY / 800);
+    }, { ...options, passive: false });
     // Keeps the page still while a finger is on a control, but lets it scroll otherwise.
     canvas.addEventListener("touchstart", (event) => {
       if (this.drag || this.pick(event.changedTouches[0])) event.preventDefault();
@@ -321,6 +330,9 @@ export class TurntableScene {
       const knob = FADER.z + this.model.controls.knob.position.z;
       this.drag.offset = Math.abs(z - knob) < 1.3 ? knob - z : 0;
       this.moveDrag(event);
+    } else if (target === "volume") {
+      this.drag.last = event.clientX - event.clientY;
+      this.drag.offset = this.deck.getState().volume;
     } else if (target === "button") {
       this.pressed = true;
     }
@@ -340,6 +352,9 @@ export class TurntableScene {
       const z = this.pointAt(event, 1).z + offset;
       const pitch = ((z - FADER.z) / FADER.travel) * PITCH_RANGE;
       this.deck.setPitch(Math.abs(pitch) < 0.0015 ? 0 : pitch); // clicks into the middle
+    } else if (target === "volume") {
+      // Up or right turns it up, like knobs in music software.
+      this.deck.setVolume(offset + (event.clientX - event.clientY - this.drag.last) / VOLUME_DRAG);
     }
   }
 
@@ -376,6 +391,7 @@ export class TurntableScene {
     const hits = (object: THREE.Object3D) => ray.intersectObject(object, false).length > 0;
     if (loaded && hits(arm.handle)) return "arm";
     if (hits(controls.fader)) return "fader";
+    if (hits(controls.volumeArea)) return "volume";
     if (loaded && hits(controls.button)) return "button";
     const { x, z } = this.pointAt(event, RECORD_TOP);
     if (Math.hypot(x - PLATTER.x, z - PLATTER.z) > RECORD.radius) return null;
@@ -400,7 +416,7 @@ export class TurntableScene {
   }
 
   private showCursor(target: Target | null) {
-    const draggable = target === "record" || target === "arm" || target === "fader";
+    const draggable = target !== null && target !== "button" && target !== "mat";
     this.renderer.domElement.style.cursor = draggable
       ? this.drag ? "grabbing" : "grab"
       : target ? "pointer" : "";

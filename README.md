@@ -20,7 +20,7 @@ There are no audio libraries involved. `npm test` checks both on generated music
 
 ## The turntable
 
-- Drag the record to scratch, move the arm to skip through the song, and use the pitch fader to play up to 8% faster or slower. Double-click the fader to reset it. Space starts and stops the record.
+- Drag the record to scratch, move the arm to skip through the song, and use the pitch fader to play up to 8% faster or slower. Double-click the fader to reset it. Drag the volume knob up or down, or scroll on it. Space starts and stops the record.
 - As on a real deck, the fader changes speed and pitch together. The page shows the resulting BPM and how far the key moves.
 - The deck is drawn with [three.js](https://threejs.org) (`src/app/turntable/`). The sound comes from an audio worklet (`public/deck-processor.js`) that can play at any speed, forward or backward.
 - Songs are fully decoded into memory, so very long recordings such as hour-long mixes may be too big to play.

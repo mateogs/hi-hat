@@ -8,54 +8,43 @@ import { formatPitch, formatTime } from "../format";
 export function Controls({ deck, state }: { deck: Deck; state: DeckState }) {
   const { track, playing, pitch, volume } = state;
   return (
-    <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-      <div className="flex items-center gap-4 sm:col-span-2">
-        <button
-          type="button"
-          disabled={!track}
-          onClick={() => deck.setPlaying(!playing)}
-          aria-label={playing ? "Pause" : "Play"}
-          className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-background transition-transform active:scale-95 disabled:cursor-default disabled:opacity-35"
-        >
-          <svg viewBox="0 0 24 24" className="size-6 fill-current" aria-hidden="true">
-            {playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 4.8v14.4L19.5 12z" />}
-          </svg>
-        </button>
-        <Seek deck={deck} state={state} />
-      </div>
+    <div className="flex items-center gap-4">
+      <button
+        type="button"
+        disabled={!track}
+        onClick={() => deck.setPlaying(!playing)}
+        aria-label={playing ? "Pause" : "Play"}
+        className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-background transition-transform active:scale-95 disabled:cursor-default disabled:opacity-35"
+      >
+        <svg viewBox="0 0 24 24" className="size-6 fill-current" aria-hidden="true">
+          {playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 4.8v14.4L19.5 12z" />}
+        </svg>
+      </button>
+      <Seek deck={deck} state={state} />
 
-      <label className="block text-sm">
-        <span className="flex justify-between text-muted">
-          Pitch
-          <span className="text-foreground tabular-nums">{formatPitch(pitch)}</span>
-        </span>
+      {/* The fader and knob on the deck, for keyboards and screen readers. */}
+      <div className="sr-only">
         <input
           type="range"
+          aria-label="Pitch"
           min={-PITCH_RANGE}
           max={PITCH_RANGE}
           step={0.001}
           value={pitch}
           aria-valuetext={formatPitch(pitch)}
           onChange={(event) => deck.setPitch(Number(event.target.value))}
-          onDoubleClick={() => deck.setPitch(0)}
-          className="mt-2 w-full accent-accent"
         />
-      </label>
-      <label className="block text-sm">
-        <span className="flex justify-between text-muted">
-          Volume
-          <span className="text-foreground tabular-nums">{Math.round(volume * 100)}%</span>
-        </span>
         <input
           type="range"
+          aria-label="Volume"
           min={0}
           max={1}
           step={0.01}
           value={volume}
+          aria-valuetext={`${Math.round(volume * 100)}%`}
           onChange={(event) => deck.setVolume(Number(event.target.value))}
-          className="mt-2 w-full accent-accent"
         />
-      </label>
+      </div>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent } fro
 import type { Analysis } from "@/lib/audio/analyze";
 import { analyzeFile, UnreadableAudioError } from "@/lib/audio/analyze-file";
 import { Deck } from "@/lib/deck/deck";
-import { formatBpm, formatKey } from "./format";
+import { formatBpm, formatKey, formatPitch } from "./format";
 import { Controls } from "./turntable/controls";
 import { Turntable } from "./turntable/turntable";
 
@@ -73,7 +73,7 @@ export function Analyzer() {
       className="flex flex-1 flex-col gap-x-12 gap-y-6 lg:flex-row lg:items-center"
     >
       <div
-        className={`mx-auto w-full max-w-[calc((100svh-15rem)*1.21)] min-w-0 rounded-3xl transition-colors max-lg:max-w-3xl lg:flex-1 ${
+        className={`mx-auto w-full max-w-[calc((100svh-11rem)*1.21)] min-w-0 rounded-3xl transition-colors max-lg:max-w-3xl lg:flex-1 ${
           dragging ? "bg-accent/15" : ""
         }`}
       >
@@ -129,11 +129,6 @@ export function Analyzer() {
           )}
         </div>
         {state.status === "done" && <Shifted analysis={state.analysis} pitch={deckState.pitch} />}
-        {deckState.track && (
-          <p className="mt-6 text-sm text-muted">
-            Drag the record to scratch, or move the arm to skip through the song.
-          </p>
-        )}
       </div>
     </div>
   );
@@ -186,7 +181,7 @@ function Shifted({ analysis: { bpm, key }, pitch }: { analysis: Analysis; pitch:
   ].filter(Boolean);
   return (
     <p className="mt-6 border-t border-line pt-4 text-sm tabular-nums">
-      At this pitch: {effects.join(", ")}.
+      At {formatPitch(pitch)}: {effects.join(", ")}.
     </p>
   );
 }

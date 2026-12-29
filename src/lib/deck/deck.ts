@@ -115,7 +115,8 @@ export class Deck {
     this.update({ pitch: value });
   }
 
-  setVolume(volume: number) {
+  setVolume(value: number) {
+    const volume = Math.min(1, Math.max(0, value));
     if (this.audio) {
       const { context, gain } = this.audio;
       gain.gain.setTargetAtTime(volume, context.currentTime, 0.015);
