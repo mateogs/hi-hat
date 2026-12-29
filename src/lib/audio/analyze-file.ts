@@ -1,4 +1,5 @@
 import type { Analysis } from "./analyze.ts";
+import { decodeFile } from "./decode.ts";
 import type { AnalysisRequest } from "./worker.ts";
 
 const SAMPLE_RATE = 22050;
@@ -24,12 +25,10 @@ export async function analyzeFile(file: File): Promise<Analysis> {
 }
 
 async function decodeMono(file: File) {
-  const bytes = await file.arrayBuffer();
-  // decodeAudioData resamples to the context's rate.
   const context = new OfflineAudioContext(1, 1, SAMPLE_RATE);
   let audio: AudioBuffer;
   try {
-    audio = await context.decodeAudioData(bytes);
+    audio = await decodeFile(file, context);
   } catch {
     throw new UnreadableAudioError();
   }

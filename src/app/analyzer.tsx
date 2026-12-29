@@ -48,7 +48,7 @@ export function Analyzer() {
     } catch (error) {
       const message =
         error instanceof UnreadableAudioError
-          ? `Your browser can't read ${file.name}. It may be damaged or in an unsupported format. MP3, WAV and M4A usually work.`
+          ? `Your browser can't read ${file.name}. It may be damaged or in an unsupported format. MP3, WAV, AIFF and M4A usually work.`
           : `Something went wrong while analyzing ${file.name}. Try again.`;
       setState({ status: "error", message });
     }
@@ -97,7 +97,7 @@ export function Analyzer() {
           <input
             ref={input}
             type="file"
-            accept="audio/*"
+            accept="audio/*,.aif,.aiff,.aifc"
             className="sr-only"
             disabled={busy}
             onChange={(event) => {
