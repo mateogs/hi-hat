@@ -14,14 +14,22 @@ Then open http://localhost:3000.
 ## How it works
 
 - **BPM** (`src/lib/audio/tempo.ts`): finds the moments where notes and drums hit, then looks for the beat spacing that repeats best.
-- **Key** (`src/lib/audio/key.ts`): adds up how much of each of the 12 notes is heard, then compares that with the typical note mix of all 24 major and minor keys.
+- **Key** (`src/lib/audio/key.ts`): adds up how much of each of the 12 notes is heard, then compares that with the typical note mix of all 24 major and minor keys. It listens in several frequency ranges and lets them vote.
 
 There are no audio libraries involved. `npm test` checks both on generated music.
 
 ## Accuracy
 
-- **Key:** right for 13 of 21 commercial songs, compared with published keys. For 15 of the 21, the right key was either the main answer or the "Next closest" one. Treat the key as a good first guess.
-- **BPM:** on generated songs from 66 to 190 BPM, every result was right, half or double. It hasn't been measured on a set of real songs yet.
+Measured on 135 songs from a DJ library (mostly techno, house and UK garage), compared with the BPM and key tags in the files:
+
+| | Matches the tag | Close | Off |
+| --- | --- | --- | --- |
+| **BPM** | 120 (89%) | 4 at double | 11 |
+| **Key** | 75 (56%) | 27 in a related key | 33 |
+
+- **BPM** matches when it's within 1 BPM or 1% of the tag, since the tags are whole numbers. Most of the misses are ambient or played live.
+- **Key** is right in either the main answer or the "Next closest" one for 103 of the 135 (76%). Techno with little melody is the hardest. Related keys are a fifth away, the relative key, or the same note in the other mode. Treat the key as a good first guess.
+- The tags can be wrong too: some 136 and 140 BPM techno is tagged at half speed.
 
 ## Limits
 
