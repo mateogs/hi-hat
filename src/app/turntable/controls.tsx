@@ -6,7 +6,7 @@ import { PITCH_RANGE } from "@/lib/deck/geometry";
 import { formatPitch, formatTime } from "../format";
 
 export function Controls({ deck, state }: { deck: Deck; state: DeckState }) {
-  const { track, playing, pitch, volume } = state;
+  const { track, playing, pitch } = state;
   return (
     <div className="flex items-center gap-4">
       <button
@@ -22,7 +22,7 @@ export function Controls({ deck, state }: { deck: Deck; state: DeckState }) {
       </button>
       <Seek deck={deck} state={state} />
 
-      {/* The fader and knob on the deck, for keyboards and screen readers. */}
+      {/* The fader on the deck, for keyboards and screen readers. */}
       <div className="sr-only">
         <input
           type="range"
@@ -33,16 +33,6 @@ export function Controls({ deck, state }: { deck: Deck; state: DeckState }) {
           value={pitch}
           aria-valuetext={formatPitch(pitch)}
           onChange={(event) => deck.setPitch(Number(event.target.value))}
-        />
-        <input
-          type="range"
-          aria-label="Volume"
-          min={0}
-          max={1}
-          step={0.01}
-          value={volume}
-          aria-valuetext={`${Math.round(volume * 100)}%`}
-          onChange={(event) => deck.setVolume(Number(event.target.value))}
         />
       </div>
     </div>

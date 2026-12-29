@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { ARM, DECK, FADER, PLATTER, RECORD, SECONDS_PER_TURN, VOLUME } from "@/lib/deck/geometry";
+import { ARM, DECK, FADER, PLATTER, RECORD, SECONDS_PER_TURN } from "@/lib/deck/geometry";
 import { printTexture, slipmatTexture } from "./textures";
 
 // Heights above the top of the deck.
@@ -302,31 +302,7 @@ function buildControls() {
   hitArea.position.y = 0.8;
   slot.add(hitArea);
 
-  // Points away from the viewer at half volume.
-  const volume = new THREE.Group();
-  volume.position.set(VOLUME.x, 0, VOLUME.z);
-  const { radius } = VOLUME;
-  volume.add(mesh(cylinder(radius + 0.18, radius + 0.22, 0.2), plastic("#17191a", 0.6), 0, 0.1, 0));
-  volume.add(mesh(cylinder(radius - 0.12, radius, 1.5), metal("#33383a", 0.38), 0, 0.9, 0));
-  const ridges = 40;
-  for (let i = 0; i < ridges; i++) {
-    const angle = (i / ridges) * 2 * Math.PI;
-    const ridge = mesh(cylinder(0.05, 0.07, 1.3), metal("#4a5053", 0.35));
-    ridge.position.set(radius * 0.97 * Math.cos(angle), 0.85, radius * 0.97 * Math.sin(angle));
-    volume.add(ridge);
-  }
-  volume.add(mesh(cylinder(radius - 0.35, radius - 0.3, 0.12), metal("#d3d7d9", 0.28), 0, 1.7, 0));
-  volume.add(
-    mesh(new RoundedBoxGeometry(0.2, 0.08, 0.95, 2, 0.03), plastic("#111111", 0.6), 0, 1.78, -0.68),
-  );
-  group.add(volume);
-
-  const volumeArea = new THREE.Mesh(cylinder(2.7, 2.7, 1.8), new THREE.MeshBasicMaterial());
-  volumeArea.visible = false;
-  volumeArea.position.y = 0.9;
-  volume.add(volumeArea);
-
-  return { group, button, lamp, strobe, glow, knob, center, fader: hitArea, volume, volumeArea };
+  return { group, button, lamp, strobe, glow, knob, center, fader: hitArea };
 }
 
 export function buildTurntable() {

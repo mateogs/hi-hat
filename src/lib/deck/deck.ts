@@ -12,7 +12,6 @@ export type DeckState = {
   playing: boolean;
   /** Offset from normal speed: 0.02 plays 2% faster and higher. */
   pitch: number;
-  volume: number;
 };
 
 type Report = { type: "position"; position: number; speed: number } | { type: "ended" };
@@ -21,9 +20,9 @@ const PEAK_COUNT = 1000;
 
 /** The sound side of the turntable. Draws nothing, so it works without WebGL. */
 export class Deck {
-  private state: DeckState = { track: null, playing: false, pitch: 0, volume: 0.9 };
+  private state: DeckState = { track: null, playing: false, pitch: 0 };
   private listeners = new Set<() => void>();
-  private audio: { context: AudioContext; node: AudioWorkletNode; gain: GainNode } | null = null;
+  private audio: { context: AudioContext; node: AudioWorkletNode } | null = null;
   private loads = 0;
 
   private report = { position: 0, speed: 0, at: 0 };
@@ -62,10 +61,9 @@ export class Deck {
         numberOfInputs: 0,
         outputChannelCount: [2],
       });
-      const gain = new GainNode(context, { gain: this.state.volume });
-      node.connect(gain).connect(context.destination);
+      node.connect(context.destination);
       node.port.onmessage = ({ data }: MessageEvent<Report>) => this.receive(data);
-      this.audio = { context, node, gain };
+      this.audio = { context, node };
 
       const channels = Array.from(
         { length: Math.min(2, buffer.numberOfChannels) },
@@ -113,15 +111,6 @@ export class Deck {
     const value = Math.min(PITCH_RANGE, Math.max(-PITCH_RANGE, pitch));
     this.send({ type: "pitch", value: 1 + value });
     this.update({ pitch: value });
-  }
-
-  setVolume(value: number) {
-    const volume = Math.min(1, Math.max(0, value));
-    if (this.audio) {
-      const { context, gain } = this.audio;
-      gain.gain.setTargetAtTime(volume, context.currentTime, 0.015);
-    }
-    this.update({ volume });
   }
 
   seek(position: number) {
