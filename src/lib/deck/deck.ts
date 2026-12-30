@@ -10,6 +10,8 @@ export type Track = {
 
 export type DeckState = {
   track: Track | null;
+  /** True from choosing a file until its record is ready. */
+  loading: boolean;
   playing: boolean;
   /** Offset from normal speed: 0.02 plays 2% faster and higher. */
   pitch: number;
@@ -21,7 +23,7 @@ const PEAK_COUNT = 1000;
 
 /** The sound side of the turntable. Draws nothing, so it works without WebGL. */
 export class Deck {
-  private state: DeckState = { track: null, playing: false, pitch: 0 };
+  private state: DeckState = { track: null, loading: false, playing: false, pitch: 0 };
   private listeners = new Set<() => void>();
   private audio: { context: AudioContext; node: AudioWorkletNode } | null = null;
   private loads = 0;
@@ -48,6 +50,7 @@ export class Deck {
   async load(file: File) {
     this.eject();
     const load = this.loads;
+    this.update({ loading: true });
     // Made right away, while the browser still counts this as the user's click.
     const context = new AudioContext({ latencyHint: "interactive" });
     void context.resume();
@@ -74,6 +77,7 @@ export class Deck {
       node.port.postMessage({ type: "load", channels }, channels.map((c) => c.buffer));
       this.send({ type: "pitch", value: 1 + this.state.pitch });
       this.update({
+        loading: false,
         track: {
           name: file.name.replace(/\.[^.]+$/, ""),
           duration: buffer.duration,
@@ -82,6 +86,7 @@ export class Deck {
       });
     } catch (error) {
       if (this.audio?.context !== context) void context.close();
+      if (load === this.loads) this.update({ loading: false });
       throw error;
     }
   }
@@ -96,7 +101,7 @@ export class Deck {
     this.hand = null;
     this.report = { position: 0, speed: 0, at: 0 };
     this.shown = { position: 0, at: 0 };
-    this.update({ track: null, playing: false });
+    this.update({ track: null, loading: false, playing: false });
   }
 
   setPlaying(playing: boolean) {

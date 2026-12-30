@@ -51,17 +51,37 @@ export function Turntable({
   }, [scene, track, analysis]);
 
   return (
-    <div
-      ref={container}
-      className={`aspect-[46/38] w-full overflow-hidden transition-opacity duration-700 select-none motion-reduce:transition-none ${
-        scene || failed ? "opacity-100" : "opacity-0"
-      }`}
-    >
+    <div className="relative aspect-[1.335] w-full select-none">
+      <DeckSkeleton hidden={scene !== null || failed} />
+      {/* Reaches past the box by the scene's BLEED, for the shadow and the arm's weight. */}
+      <div
+        ref={container}
+        className={`absolute -inset-[8%] transition-opacity duration-700 motion-reduce:transition-none ${
+          scene ? "opacity-100" : "opacity-0"
+        }`}
+      />
       {failed && (
-        <p className="flex h-full items-center justify-center rounded-lg border border-line px-6 text-center text-muted">
+        <p className="absolute inset-0 flex items-center justify-center rounded-lg border border-line px-6 text-center text-muted">
           Your browser can&apos;t show the 3D turntable. The controls below still work.
         </p>
       )}
+    </div>
+  );
+}
+
+/** A flat stand-in while the 3D library loads, in the same place as the real deck. */
+function DeckSkeleton({ hidden }: { hidden: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none ${
+        hidden ? "opacity-0" : "opacity-100"
+      }`}
+    >
+      <div className="size-full animate-pulse rounded-[3%] bg-line/45 motion-reduce:animate-none">
+        <div className="absolute top-[2%] left-[2.5%] aspect-square w-[70%] rounded-full bg-background/70" />
+        <div className="absolute top-[47%] right-[6%] h-[36%] w-[6%] rounded bg-background/70" />
+      </div>
     </div>
   );
 }

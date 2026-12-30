@@ -14,7 +14,7 @@ export function Controls({ deck, state }: { deck: Deck; state: DeckState }) {
         disabled={!track}
         onClick={() => deck.setPlaying(!playing)}
         aria-label={playing ? "Pause" : "Play"}
-        className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-background transition-transform active:scale-95 disabled:cursor-default disabled:opacity-35"
+        className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-background transition active:scale-95 disabled:cursor-default disabled:opacity-35"
       >
         <svg viewBox="0 0 24 24" className="size-6 fill-current" aria-hidden="true">
           {playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 4.8v14.4L19.5 12z" />}
@@ -40,7 +40,7 @@ export function Controls({ deck, state }: { deck: Deck; state: DeckState }) {
 }
 
 /** The song's waveform, with a slider over it. Redrawn outside React because it moves every frame. */
-function Seek({ deck, state: { track } }: { deck: Deck; state: DeckState }) {
+function Seek({ deck, state: { track, loading } }: { deck: Deck; state: DeckState }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const slider = useRef<HTMLInputElement>(null);
   const clock = useRef<HTMLSpanElement>(null);
@@ -48,6 +48,8 @@ function Seek({ deck, state: { track } }: { deck: Deck; state: DeckState }) {
   useEffect(() => {
     let frame = 0;
     let drawn = "";
+    let started = 0;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
       const element = canvas.current;
@@ -57,7 +59,11 @@ function Seek({ deck, state: { track } }: { deck: Deck; state: DeckState }) {
       const width = Math.round(element.clientWidth * devicePixelRatio);
       const height = Math.round(element.clientHeight * devicePixelRatio);
       const { color, accentColor } = getComputedStyle(element);
-      const key = [Math.round(progress * width), width, height, color].join();
+      started ||= now;
+      // Bars rise from left to right when a song arrives, and ripple while one loads.
+      const grown = calm ? 2 : (now - started) / 450;
+      const ripple = loading && !calm ? now / 260 : 0;
+      const key = [Math.round(progress * width), width, height, color, Math.min(2, grown), ripple].join();
       const time = formatTime(position);
       if (clock.current.textContent !== time) {
         clock.current.textContent = time;
@@ -75,19 +81,21 @@ function Seek({ deck, state: { track } }: { deck: Deck; state: DeckState }) {
       const count = Math.floor(width / (bar + gap));
       for (let i = 0; i < count; i++) {
         const x = i * (bar + gap);
-        const peak = track ? track.peaks[Math.floor((i / count) * track.peaks.length)] : 0;
-        const size = Math.max(bar, peak * height);
+        const peak = track ? loudestBetween(track.peaks, i / count, (i + 1) / count) : 0;
+        const rise = Math.min(1, Math.max(0, grown - i / count));
+        const wave = loading ? 0.14 + 0.1 * Math.sin(i / 5 - ripple) : 0;
+        const size = Math.max(bar, (peak * (1 - (1 - rise) ** 3) + wave) * height);
         context.fillStyle = x < progress * width ? accentColor : color;
         context.fillRect(x, (height - size) / 2, bar, size);
       }
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [deck, track]);
+  }, [deck, track, loading]);
 
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3 text-sm text-muted tabular-nums">
-      <span ref={clock} className="w-10 text-right">0:00</span>
+      <span ref={clock} className="w-10">0:00</span>
       <div className="relative h-12 min-w-0 flex-1 rounded has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-accent">
         <canvas ref={canvas} aria-hidden="true" className="size-full text-line accent-accent" />
         <input
@@ -103,7 +111,17 @@ function Seek({ deck, state: { track } }: { deck: Deck; state: DeckState }) {
           className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-default"
         />
       </div>
-      <span className="w-10">{track ? formatTime(track.duration) : "–:––"}</span>
+      <span className="w-10 text-right">{track ? formatTime(track.duration) : "–:––"}</span>
     </div>
   );
+}
+
+/** Loudest peak in a stretch of the song, given as shares of its length. */
+function loudestBetween(peaks: Float32Array, from: number, to: number) {
+  let loudest = 0;
+  const end = Math.max(from * peaks.length + 1, to * peaks.length);
+  for (let i = Math.floor(from * peaks.length); i < end && i < peaks.length; i++) {
+    loudest = Math.max(loudest, peaks[i]);
+  }
+  return loudest;
 }

@@ -93,10 +93,18 @@ export function slipmatTexture() {
     context.textBaseline = "middle";
     context.font = `700 190px ${fontFamily()}`;
     context.fillText("hi-hat", 0, -190);
+  });
+}
+
+/** The invitation on the empty slipmat, separate so it can fade while a song loads. */
+export function promptTexture() {
+  return draw(1024, 512, (context) => {
     context.fillStyle = "#e5b04a";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
     context.font = `500 50px ${fontFamily()}`;
-    context.fillText("Drop a song here", 0, 170);
-    context.fillText("or click to choose", 0, 235);
+    context.fillText("Drop a song here", 512, 170);
+    context.fillText("or click to choose", 512, 235);
   });
 }
 
