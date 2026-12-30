@@ -90,10 +90,13 @@ export function Analyzer() {
         </div>
       </div>
 
-      {/* Starts level with the top of the deck. Nothing here may change height while the fader moves. */}
-      <div className="relative w-full lg:w-72 lg:shrink-0">
+      {/* Nothing here may change height while the fader moves, or the text would jump. */}
+      <div className="relative w-full lg:w-72 lg:shrink-0 lg:self-stretch">
+        {/* Beside the middle of the deck at first, then up to its top edge to make room for the song. */}
         <label
-          className={`flex flex-col items-center rounded-lg border border-line px-5 py-4 text-center transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-accent ${
+          className={`relative top-0 translate-y-0 bg-background duration-700 ease-[cubic-bezier(0.5,0,0.15,1)] [transition-property:top,translate,border-color] motion-reduce:duration-0 ${
+            state.status === "idle" ? "lg:top-1/2 lg:-translate-y-1/2" : ""
+          } flex flex-col items-center rounded-lg border border-line px-5 py-4 text-center has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-accent ${
             busy ? "cursor-progress" : "cursor-pointer hover:border-accent"
           }`}
         >
@@ -117,7 +120,7 @@ export function Analyzer() {
         </label>
 
         <div aria-live="polite" aria-busy={busy}>
-          {state.status === "error" && <p className="mt-8 animate-appear">{state.message}</p>}
+          {state.status === "error" && <p className="mt-8 animate-appear [animation-delay:350ms]">{state.message}</p>}
           {(state.status === "analyzing" || state.status === "done") && (
             <Result
               file={state.file}
@@ -143,8 +146,9 @@ export function Analyzer() {
 
 /** The song's details, or placeholders of the same size until the analysis is in. */
 function Result({ file, analysis }: { file: File; analysis: Analysis | null }) {
+  // Appears once the box above has moved out of the way.
   return (
-    <section className="mt-8 animate-appear">
+    <section className="mt-8 animate-appear [animation-delay:350ms]">
       <h2 className="line-clamp-2 font-medium wrap-anywhere" title={file.name}>
         {file.name}
       </h2>
@@ -202,7 +206,7 @@ function AtThisPitch({ analysis, pitch }: { analysis: Analysis | null; pitch: nu
     ["Key shift", `${sign}${Math.abs(semitones).toFixed(1)} semitones`],
   ];
   return (
-    <dl className="mt-8 grid animate-appear gap-2 border-t border-line pt-5 text-sm tabular-nums">
+    <dl className="mt-8 grid animate-appear gap-2 [animation-delay:350ms] border-t border-line pt-5 text-sm tabular-nums">
       {rows.map(([name, value]) => (
         <div key={name} className="flex justify-between gap-4">
           <dt className="text-muted">{name}</dt>
