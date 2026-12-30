@@ -21,9 +21,12 @@ import { grooveTexture, labelTexture, shadowTexture } from "./textures";
 const TURN_SPEED = (2 * Math.PI) / SECONDS_PER_TURN;
 const REST_ANGLE = armAngleAt(19.6);
 const LIFTED = -0.075; // tilt of the arm, in radians
-const DROP_HEIGHT = 22;
+const DROP_HEIGHT = 10; // any higher and the record would leave the canvas
 const DROP_TIME = 0.75;
 const VIEW_TILT = THREE.MathUtils.degToRad(13);
+/** How far the drawing reaches past its box on each side, for shadows and the arm's weight. */
+export const BLEED = 0.08;
+const VIEW_DISTANCE = 118;
 const { damp, clamp } = THREE.MathUtils;
 
 type Target = "record" | "arm" | "fader" | "button" | "mat";
@@ -32,7 +35,7 @@ type Target = "record" | "arm" | "fader" | "button" | "mat";
 export class TurntableScene {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(24, 1, 10, 400);
+  private camera = new THREE.PerspectiveCamera(24, 1, 50, 200);
   private model = buildTurntable();
   private environment: THREE.WebGLRenderTarget;
   private raycaster = new THREE.Raycaster();
@@ -49,7 +52,6 @@ export class TurntableScene {
   private drag: { target: Target; pointer: number; last: number; offset: number } | null = null;
   private dragAngle = 0;
   private pressed = false;
-  private distance = 100;
   private lastFrame = 0;
   private drawn = "";
 
@@ -95,10 +97,14 @@ export class TurntableScene {
   }
 
   setLabel(title: string, analysis: Analysis | null) {
-    const { paper } = this.model.record;
-    paper.map?.dispose();
-    paper.map = labelTexture(title, analysis);
-    paper.needsUpdate = true;
+    const { paper, freshPaper, freshLabel } = this.model.record;
+    const fade = analysis !== null && paper.map !== null && !this.calm.matches;
+    const sheet = fade ? freshPaper : paper;
+    sheet.map?.dispose();
+    sheet.map = labelTexture(title, analysis);
+    sheet.needsUpdate = true;
+    freshPaper.opacity = 0;
+    freshLabel.visible = fade;
     this.drawn = "";
   }
 
@@ -135,54 +141,61 @@ export class TurntableScene {
     this.scene.add(table);
   }
 
-  /** Moves the camera just far enough away for the whole deck to fit. */
+  /**
+   * Fits the deck's outline to the box the page gives it, so the page can line
+   * things up with the deck itself. The canvas is larger than that box by BLEED.
+   */
   private resize() {
     const { clientWidth: width, clientHeight: height } = this.container;
     if (!width || !height) return;
     this.renderer.setSize(width, height);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
-    let [near, far] = [40, 390];
-    for (let i = 0; i < 24; i++) {
-      this.distance = (near + far) / 2;
-      this.placeCamera();
-      if (this.deckFits()) far = this.distance;
-      else near = this.distance;
-    }
-    this.drawn = "";
-  }
 
-  private deckFits() {
-    const corner = new THREE.Vector3();
-    for (const x of [-1, 1]) {
-      for (const z of [-1, 1]) {
-        for (const y of [0, -5.5]) {
-          corner.set((x * DECK.width) / 2, y, (z * DECK.depth) / 2).project(this.camera);
-          if (Math.abs(corner.x) > 0.95 || Math.abs(corner.y) > 0.94) return false;
-        }
-      }
-    }
-    return true;
-  }
-
-  private placeCamera() {
     this.camera.position.set(
       0,
-      this.distance * Math.cos(VIEW_TILT),
-      this.distance * Math.sin(VIEW_TILT),
+      VIEW_DISTANCE * Math.cos(VIEW_TILT),
+      VIEW_DISTANCE * Math.sin(VIEW_TILT),
     );
     this.camera.lookAt(0, -1.5, 0.3);
     this.camera.updateMatrixWorld();
+
+    // The outline as slopes from the camera's axis.
+    const outline = new THREE.Box2();
+    for (const x of [-1, 1]) {
+      for (const z of [-1, 1]) {
+        for (const [y, inset] of [[0, 0], [-5.5, 0.3]]) {
+          const corner = new THREE.Vector3(
+            x * (DECK.width / 2 - inset), y, z * (DECK.depth / 2 - inset),
+          ).applyMatrix4(this.camera.matrixWorldInverse);
+          outline.expandByPoint(new THREE.Vector2(corner.x / -corner.z, corner.y / -corner.z));
+        }
+      }
+    }
+    const center = outline.getCenter(new THREE.Vector2());
+    const size = outline.getSize(new THREE.Vector2()).multiplyScalar(1 + 2 * BLEED);
+    const scale = Math.max(size.x / width, size.y / height);
+    const { near, far } = this.camera;
+    const [halfWidth, halfHeight] = [(width * scale) / 2, (height * scale) / 2];
+    this.camera.projectionMatrix.makePerspective(
+      (center.x - halfWidth) * near,
+      (center.x + halfWidth) * near,
+      (center.y + halfHeight) * near,
+      (center.y - halfHeight) * near,
+      near,
+      far,
+    );
+    this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
+    this.drawn = "";
   }
 
   private frame(now: number) {
     const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
-    const { track, playing, pitch } = this.deck.getState();
+    const { track, loading, playing, pitch } = this.deck.getState();
     const { platter, record, controls } = this.model;
     const position = this.deck.positionAt(now);
 
     this.moveRecord(track, dt);
+    this.showLoading(track, loading, dt);
     // Clockwise from above.
     if (track) record.group.rotation.y = -position * TURN_SPEED;
 
@@ -205,6 +218,8 @@ export class TurntableScene {
     const pose = [
       record.group.rotation.y, record.group.position.y, platter.group.rotation.y, this.armAngle,
       this.armTilt, controls.button.position.y, controls.glow.intensity, pitch,
+      platter.prompt.material.opacity, platter.sweep.material.opacity,
+      platter.sweep.material.opacity > 0.001 ? platter.sweep.rotation.y : 0, record.freshPaper.opacity,
     ].map((value) => value.toFixed(4)).join();
     if (pose === this.drawn) return;
     this.drawn = pose;
@@ -237,7 +252,31 @@ export class TurntableScene {
         material.transparent = fading;
         material.needsUpdate = true;
       }
-      material.opacity = fading ? Math.min(1, (1 - this.away) * 2.5) : 1;
+      material.opacity = fading ? Math.min(1, (1 - this.away) * 4) : 1;
+    }
+  }
+
+  private showLoading(track: Track | null, loading: boolean, dt: number) {
+    const { prompt, sweep } = this.model.platter;
+    const idle = !track && !loading;
+    prompt.material.opacity = damp(prompt.material.opacity, idle ? 1 : 0, idle ? 5 : 12, dt);
+    // Stays until the record covers it, so there is always something under way.
+    const waiting = loading || (track !== null && this.away > 0.3);
+    sweep.material.opacity = damp(sweep.material.opacity, waiting ? 1 : 0, 9, dt);
+    if (!this.calm.matches) sweep.rotation.y -= 4.5 * dt;
+
+    const { paper, freshPaper, freshLabel } = this.model.record;
+    if (freshLabel.visible && (this.away === 0 || !track)) {
+      // A record that is being taken off gets its final label at once, so it can fade as one.
+      freshPaper.opacity = track ? Math.min(1, freshPaper.opacity + dt / 0.6) : 1;
+      if (freshPaper.opacity === 1) {
+        paper.map?.dispose();
+        paper.map = freshPaper.map;
+        paper.needsUpdate = true;
+        freshPaper.map = null;
+        freshPaper.opacity = 0;
+        freshLabel.visible = false;
+      }
     }
   }
 

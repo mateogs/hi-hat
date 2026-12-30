@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { ARM, DECK, FADER, PLATTER, RECORD, SECONDS_PER_TURN } from "@/lib/deck/geometry";
-import { printTexture, slipmatTexture } from "./textures";
+import { printTexture, promptTexture, slipmatTexture } from "./textures";
 
 // Heights above the top of the deck.
 const PLATTER_TOP = 1.9;
@@ -152,8 +152,27 @@ function buildPlatter() {
     0,
   );
   group.add(mat);
+
+  // Shown on the empty slipmat: an invitation, or a sweeping light while a song loads.
+  const size = RECORD.radius * 2 + 0.3;
+  const prompt = new THREE.Mesh(
+    new THREE.PlaneGeometry(size, size / 2).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({
+      map: promptTexture(), roughness: 1, transparent: true, depthWrite: false,
+    }),
+  );
+  prompt.position.set(0, PLATTER_TOP + 0.07, size / 4);
+  const sweep = new THREE.Mesh(
+    new THREE.RingGeometry(12.5, 12.85, 96, 1, 0, 1.9).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({
+      color: "#ffc65c", transparent: true, opacity: 0, depthWrite: false, toneMapped: false,
+    }),
+  );
+  sweep.position.y = PLATTER_TOP + 0.07;
+  group.add(prompt, sweep);
+
   group.position.set(PLATTER.x, 0, PLATTER.z);
-  return { group, mat };
+  return { group, prompt, sweep };
 }
 
 function buildRecord() {
@@ -182,9 +201,14 @@ function buildRecord() {
     0,
   );
   label.castShadow = false;
-  group.add(face, rim, label);
+  // A second sheet that fades in over the first when the BPM and key are known.
+  const freshPaper = new THREE.MeshStandardMaterial({ roughness: 0.75, transparent: true, opacity: 0 });
+  const freshLabel = mesh(label.geometry, freshPaper, 0, 0.03, 0);
+  freshLabel.castShadow = false;
+  freshLabel.visible = false;
+  group.add(face, rim, label, freshLabel);
   group.position.set(PLATTER.x, RECORD_TOP, PLATTER.z);
-  return { group, vinyl, paper, materials: [vinyl, paper, rim.material as THREE.Material] };
+  return { group, vinyl, paper, freshPaper, freshLabel, materials: [vinyl, paper, rim.material as THREE.Material] };
 }
 
 function buildArm() {
